@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hand Gesture Recognition | MediaPipe</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e5e5e5;
+            padding: 24px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+        .video-section {
+            background: #141414;
+            border-radius: 16px;
+            border: 1px solid #2a2a2a;
+            overflow: hidden;
+        }
+        .meme-section {
+            background: #141414;
+            border-radius: 16px;
+            border: 1px solid #2a2a2a;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .meme-container {
+            flex: 1;
+            background: #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 400px;
+            position: relative;
+        }
+        .meme-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .meme-image.active {
+            display: block;
+            opacity: 1;
+        }
+        .meme-placeholder {
+            color: #666666;
+            text-align: center;
+            font-size: 18px;
+            padding: 20px;
+        }
+        .video-container {
+            background: #000;
+            aspect-ratio: 4/3;
+            position: relative;
+        }
+        .video-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .stats-bar {
+            padding: 12px 16px;
+            background: #0d0d0d;
+            border-top: 1px solid #2a2a2a;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #888888;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .fps-counter {
+            font-size: 12px;
+            color: #888888;
+            font-family: monospace;
+        }
+        .camera-selector {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .camera-select {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            color: #e5e5e5;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .camera-select:hover {
+            background: #222222;
+        }
+        .refresh-cameras {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            color: #e5e5e5;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .refresh-cameras:hover {
+            background: #222222;
+        }
+        .info-panel {
+            margin-top: 24px;
+            background: #141414;
+            border-radius: 16px;
+            border: 1px solid #2a2a2a;
+            overflow: hidden;
+        }
+        .panel-section {
+            padding: 20px;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .panel-section:last-child {
+            border-bottom: none;
+        }
+        .panel-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #666666;
+            margin-bottom: 16px;
+        }
+        .gesture-display {
+            background: #0a0a0a;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+        }
+        .gesture-name {
+            font-size: 32px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        .hand-count {
+            font-size: 24px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 12px;
+        }
+        .hand-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .hand-item {
+            background: #0a0a0a;
+            border-radius: 10px;
+            padding: 12px;
+            border-left: 3px solid #3b82f6;
+        }
+        .hand-type {
+            font-size: 14px;
+            font-weight: 500;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        .hand-confidence {
+            font-size: 11px;
+            color: #666666;
+        }
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px 16px;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #e5e5e5;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn:hover {
+            background: #222222;
+            border-color: #3a3a3a;
+        }
+        .btn-primary {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        .btn-secondary.active {
+            background: #22c55e;
+            border-color: #22c55e;
+            color: #ffffff;
+        }
+        .save-status {
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: #0a0a0a;
+            border-radius: 8px;
+            font-size: 12px;
+            text-align: center;
+        }
+        .save-status.success {
+            color: #22c55e;
+        }
+        .save-status.error {
+            color: #ef4444;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .stat-card {
+            background: #0a0a0a;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #666666;
+            margin-top: 4px;
+        }
+        .file-info {
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: #0a0a0a;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #666666;
+            text-align: center;
+            font-family: monospace;
+        }
+        .gesture-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .gesture-tag {
+            font-size: 11px;
+            padding: 4px 10px;
+            background: #0a0a0a;
+            border-radius: 6px;
+            color: #888888;
+            border: 1px solid #2a2a2a;
+        }
+        .gesture-tag.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        .meme-image {
+            animation: fadeIn 0.3s ease;
+        }
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            body {
+                padding: 16px;
+            }
+            .camera-selector {
+                margin-left: 0;
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Hand Gesture Recognition</h1>
+            <div class="subtitle">Real-time gesture detection with MediaPipe</div>
+        </div>
+
+        <div class="main-content">
+            <!-- Левая колонка: Видеопоток -->
+            <div class="video-section">
+                <div class="video-container">
+                    <img src="/video_feed" class="video-feed" alt="Video Feed" id="videoFeed" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'640\' height=\'480\' viewBox=\'0 0 640 480\'%3E%3Crect width=\'640\' height=\'480\' fill=\'%23333\'/%3E%3Ctext x=\'320\' y=\'240\' font-size=\'20\' fill=\'%23fff\' text-anchor=\'middle\'%3ECamera Error%3C/text%3E%3C/svg%3E'">
+                </div>
+                <div class="stats-bar">
+                    <div class="status-indicator">
+                        <span class="status-dot"></span>
+                        <span>Live</span>
+                    </div>
+                    <div class="fps-counter" id="fpsCounter">0 fps</div>
+                    <div class="camera-selector">
+                        <select id="cameraSelect" class="camera-select" onchange="switchCamera()">
+                            <option value="">Loading cameras...</option>
+                        </select>
+                        <button class="refresh-cameras" onclick="loadCameras()" title="Refresh cameras">⟳</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Правая колонка: Мемы -->
+            <div class="prediction-section">
+                <div class="panel-section">
+                    <div class="panel-title">ML Gesture Prediction</div>
+                    <div class="prediction-display">
+                        <div class="gesture-name" id="gestureName">Waiting for sequence...</div>
+                        <div class="gesture-confidence" id="confidenceValue">Confidence: 0%</div>
+                    </div>
+                    <div class="info-note">
+                        <small>Модель анализирует последние 30 кадров</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Нижняя панель с информацией -->
+        <div class="info-panel">
+            <div class="panel-section">
+                <div class="panel-title">Current Gesture</div>
+                <div class="gesture-display">
+                    <div class="gesture-name" id="gestureNameBottom">Waiting...</div>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <div class="panel-title">Hand Detection</div>
+                <div class="hand-count" id="handCount">0 hands</div>
+                <div id="handList" class="hand-list"></div>
+            </div>
+
+            <div class="panel-section">
+                <div class="panel-title">Data Management</div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="saveCurrentLandmarks()">
+                        Save Current Frame
+                    </button>
+                    <button class="btn btn-secondary" onclick="toggleAutoSave()" id="autoSaveBtn">
+                        Auto Save (OFF)
+                    </button>
+                </div>
+                <div id="saveStatus" class="save-status"></div>
+            </div>
+
+            <div class="panel-section">
+                <div class="panel-title">Statistics</div>
+                <div class="stats-grid" id="statistics">
+                    <div class="stat-card">
+                        <div class="stat-value">0</div>
+                        <div class="stat-label">Records</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">0 KB</div>
+                        <div class="stat-label">Storage</div>
+                    </div>
+                </div>
+                <div class="file-info">data/hand_landmarks.json</div>
+            </div>
+
+            <div class="panel-section">
+                <div class="panel-title">Supported Gestures with Memes</div>
+                    <div class="gesture-list">
+                        <span class="gesture-tag" data-gesture="Pointing Up">☝️ Pointing Up</span>
+                        <span class="gesture-tag" data-gesture="Thumbs Up">👍 Thumbs Up</span>
+                        <span class="gesture-tag" data-gesture="Peace">✌️ Peace (V)</span>
+                        <span class="gesture-tag" data-gesture="Little">🤏 Little (Pinch)</span>
+                        <span class="gesture-tag" data-gesture="Two Palms Parallel">🤲 Two Palms Parallel</span>
+                        <span class="gesture-tag" data-gesture="Here It Is">👉 Here It Is</span>
+                        <span class="gesture-tag" data-gesture="I Don't Know">🤷 I Don't Know</span>
+                        <span class="gesture-tag" data-gesture="Open Palm">🖐️ Open Palm</span>
+                        <span class="gesture-tag" data-gesture="Cherry">🍒 Cherry (Duck)</span>
+                        <span class="gesture-tag">👊 Fist</span>
+                        <span class="gesture-tag">🤟 Rock</span>
+                        <span class="gesture-tag">👌 OK</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let autoSave = false;
+        let autoSaveInterval = null;
+        let currentMeme = 'none';
+
+        // Загрузка списка камер
+        async function loadCameras() {
+            try {
+                const response = await fetch('/api/cameras');
+                const data = await response.json();
+
+                const select = document.getElementById('cameraSelect');
+                select.innerHTML = '';
+
+                if (data.cameras && data.cameras.length > 0) {
+                    data.cameras.forEach(camera => {
+                        const option = document.createElement('option');
+                        option.value = camera.id;
+                        option.textContent = `${camera.name} (${camera.resolution})`;
+                        if (camera.id === data.current_camera) {
+                            option.selected = true;
+                        }
+                        select.appendChild(option);
+                    });
+                } else {
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = 'No cameras found';
+                    select.appendChild(option);
+                }
+            } catch (error) {
+                console.error('Error loading cameras:', error);
+                const select = document.getElementById('cameraSelect');
+                select.innerHTML = '<option value="">Error loading cameras</option>';
+            }
+        }
+
+        // Переключение камеры
+        async function switchCamera() {
+            const select = document.getElementById('cameraSelect');
+            const cameraId = parseInt(select.value);
+
+            if (isNaN(cameraId) || cameraId < 0) {
+                console.log('Invalid camera ID');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/switch_camera', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ camera_id: cameraId })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    console.log(result.message);
+                    // Перезагружаем видео поток
+                    const videoFeed = document.getElementById('videoFeed');
+                    videoFeed.src = '/video_feed?' + new Date().getTime();
+
+                    // Показываем уведомление
+                    showSaveStatus('Camera switched successfully', 'success');
+                } else {
+                    console.error('Failed to switch camera:', result.message);
+                    showSaveStatus('Failed to switch camera', 'error');
+                    // Перезагружаем список камер
+                    loadCameras();
+                }
+            } catch (error) {
+                console.error('Error switching camera:', error);
+                showSaveStatus('Error switching camera', 'error');
+            }
+        }
+
+        async function updateInfo() {
+            try {
+                const response = await fetch('/api/prediction');
+                const data = await response.json();
+
+                // Обновляем текст жеста и уверенность
+                document.getElementById('gestureName').innerHTML = data.gesture || 'No gesture';
+                document.getElementById('gestureNameBottom').innerHTML = data.gesture || 'No gesture';
+                const confidencePercent = (data.confidence * 100).toFixed(1);
+                document.getElementById('confidenceValue').innerHTML = `Confidence: ${confidencePercent}%`;
+                document.getElementById('fpsCounter').innerHTML = `${data.fps || 0} fps`;
+
+                // Опционально: обновляем список рук (если оставили этот блок) – можно удалить
+                // Если в HTML есть #handCount и #handList, скройте их или удалите.
+            } catch (error) {
+                console.error('Update error:', error);
+            }
+        }
+
+        function updateMemeDisplay(memeFilename) {
+            const memeImage = document.getElementById('memeImage');
+            const placeholder = document.getElementById('memePlaceholder');
+
+            // Если мем уже активен и такой же, ничего не делаем
+            if (memeImage.classList.contains('active') && memeImage.src.includes(memeFilename)) {
+                return;
+            }
+
+            // Предзагружаем изображение перед отображением
+            const img = new Image();
+            img.onload = function() {
+                memeImage.src = img.src;
+                memeImage.classList.add('active');
+                placeholder.style.display = 'none';
+
+                // Добавляем анимацию только при смене мема
+                memeImage.style.animation = 'none';
+                memeImage.offsetHeight; // Trigger reflow
+                memeImage.style.animation = 'fadeIn 0.3s ease';
+            };
+            img.src = `/static/images/${memeFilename}`;
+        }
+
+        function hideMeme() {
+            const memeImage = document.getElementById('memeImage');
+            const placeholder = document.getElementById('memePlaceholder');
+
+            // Если мем уже скрыт, ничего не делаем
+            if (!memeImage.classList.contains('active')) {
+                return;
+            }
+
+            memeImage.classList.remove('active');
+            memeImage.style.animation = ''; // Сбрасываем анимацию
+            placeholder.style.display = 'block';
+        }
+
+        function updateActiveGestureTags(currentGesture) {
+            const tags = document.querySelectorAll('.gesture-tag');
+            tags.forEach(tag => {
+                tag.classList.remove('active');
+                if (tag.getAttribute('data-gesture') === currentGesture) {
+                    tag.classList.add('active');
+                }
+            });
+        }
+
+        function showSaveStatus(message, type) {
+            const statusDiv = document.getElementById('saveStatus');
+            statusDiv.textContent = message;
+            statusDiv.className = `save-status ${type}`;
+            setTimeout(() => {
+                if (statusDiv.textContent === message) {
+                    statusDiv.textContent = '';
+                    statusDiv.className = 'save-status';
+                }
+            }, 2000);
+        }
+
+        async function saveCurrentLandmarks(silent = false) {
+            try {
+                const response = await fetch('/api/save_landmarks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (!silent) {
+                    if (result.success) {
+                        showSaveStatus(`Saved (record #${result.record_id})`, 'success');
+                    } else {
+                        showSaveStatus(`Error: ${result.message}`, 'error');
+                    }
+                }
+
+                updateStatistics();
+
+                return result;
+            } catch (error) {
+                console.error('Save error:', error);
+                if (!silent) {
+                    showSaveStatus('Save failed', 'error');
+                }
+            }
+        }
+
+        async function updateStatistics() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+
+                const statCards = document.querySelectorAll('.stat-card');
+                if (statCards.length >= 2) {
+                    statCards[0].querySelector('.stat-value').textContent = stats.total_records;
+                    statCards[1].querySelector('.stat-value').textContent = `${(stats.file_size / 1024).toFixed(1)} KB`;
+                }
+            } catch (error) {
+                console.error('Stats error:', error);
+            }
+        }
+
+        function toggleAutoSave() {
+            autoSave = !autoSave;
+            const btn = document.getElementById('autoSaveBtn');
+
+            if (autoSave) {
+                btn.textContent = 'Auto Save (ON)';
+                btn.classList.add('active');
+
+                autoSaveInterval = setInterval(() => {
+                    saveCurrentLandmarks(true);
+                }, 3000);
+            } else {
+                btn.textContent = 'Auto Save (OFF)';
+                btn.classList.remove('active');
+
+                if (autoSaveInterval) {
+                    clearInterval(autoSaveInterval);
+                    autoSaveInterval = null;
+                }
+            }
+        }
+
+        // Предзагрузка всех мемов
+        function preloadMemes() {
+    const memes = [
+        'pic_finger_up.jpg',
+        'pic_thumb_up.jpg',
+        'pic_peace.jpg',
+        'fingers_little.jpeg',
+        '2_hands_infrontofeachother.jpg',
+        'i_don`t_know.jpg',
+        'open_palm.jpg',
+        'cherry_pic.jpg'
+    ];
+    memes.forEach(meme => {
+        const img = new Image();
+        img.src = `/static/images/${meme}`;
+    });
+}
+
+        // Инициализация
+        loadCameras();
+        preloadMemes();
+        setInterval(updateInfo, 200);
+        updateStatistics();
+        setInterval(updateStatistics, 5000);
+
+        console.log('System initialized');
+    </script>
+</body>
+</html>
